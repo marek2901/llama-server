@@ -1,0 +1,59 @@
+version: "3.8"
+
+services:
+  llama-server:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    container_name: llama-server
+    restart: unless-stopped
+    ports:
+      - "34161:8080"
+    volumes:
+      - ~/llama-server/models:/models
+      - cuda-jit-cache:/root/.nv
+    environment:
+      - CUDA_CACHE_MAXSIZE=4294967296
+    cap_add:
+      - IPC_LOCK
+    devices:
+      - nvidia.com/gpu=all
+    command: >
+      --model /models/Ornith-1.5-35B-A3B-Q4_K_M.gguf
+      --mmproj /models/mmproj-Ornith-1.5-35B-A3B-f16.gguf
+      --no-mmproj-offload
+      --host 0.0.0.0
+      --port 8080
+      --n-cpu-moe 34
+      --load-mode none
+      --flash-attn on
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      -c 32768
+      --kv-unified
+      --slot-save-path /models/.cache/slots
+      -np 5
+      -t 8
+      -tb 8
+      -b 2048
+      -ub 256
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    ports:
+      - "34101:8080"
+    environment:
+      - OPENAI_API_BASE_URL=http://llama-server:8080/v1
+      - OPENAI_API_KEY=sk-no-key-required
+      - ENABLE_TITLE_GENERATION=false
+      - ENABLE_FOLLOW_UP_GENERATION=false
+      - ENABLE_TAGS_GENERATION=false
+      - ENABLE_AUTOCOMPLETE_GENERATION=false
+    volumes:
+      - open-webui-data:/app/backend/data
+    depends_on:
+      - llama-server
+
+volumes:
+  open-webui-data:
+  cuda-jit-cache:

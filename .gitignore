@@ -1,0 +1,43 @@
+# ---------------------------------------------------------------------------
+# llama-server deployment
+# Track: compose.yml, *.sh scripts, local notes.
+# Ignore: model weights, KV caches, download caches, OS/editor junk.
+# ---------------------------------------------------------------------------
+
+# --- Model weights --------------------------------------------------------
+# 22GB+ downloaded gguf files. Re-download from HuggingFace if lost.
+*.gguf
+*.bin
+
+# --- Cache dirs -----------------------------------------------------------
+models/.cache/
+*.log
+
+# --- Environment / secrets ------------------------------------------------
+.env
+*.key
+*.pem
+
+# --- OS & editor cruft ----------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Thumbs.db:eadapter
+*~
+*.swp
+*.swo
+
+# --- Editors / IDE --------------------------------------------------------
+.idea/
+.vscode/
+*.user
+*.userprefs
+
+# --- Package managers -----------------------------------------------------
+node_modules/
+__pycache__/
+*.pyc
