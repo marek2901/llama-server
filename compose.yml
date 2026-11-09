@@ -17,8 +17,8 @@ services:
     devices:
       - nvidia.com/gpu=all
     command: >
-      --model /models/Ornith-1.5-35B-A3B-Q4_K_M.gguf
-      --mmproj /models/mmproj-Ornith-1.5-35B-A3B-f16.gguf
+      --model /models/Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf
+      --mmproj /models/mmproj-Qwen3.6-35B-A3B-f16.gguf
       --no-mmproj-offload
       --host 0.0.0.0
       --port 8080
