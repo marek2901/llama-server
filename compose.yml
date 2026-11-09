@@ -22,17 +22,19 @@ services:
       --no-mmproj-offload
       --host 0.0.0.0
       --port 8080
-      --n-cpu-moe 34
+      --n-cpu-moe 38
       --load-mode none
       --flash-attn on
       --cache-type-k q4_0
       --cache-type-v q4_0
-      -c 32768
+      -c 40960
       --kv-unified
       --slot-save-path /models/.cache/slots
+      --spec-type draft-mtp
+      --spec-draft-n-max 2
       -np 5
       -t 8
-      -tb 8
+      -tb 16
       -b 2048
       -ub 256
 
