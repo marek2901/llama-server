@@ -1,0 +1,70 @@
+# llama-server: the 6 GB Laptop That Runs a 35B MoE Like a Mean Machine
+
+One RTX 2060 (6 GB). One 8-core i7 laptop. One 20.7 GB Qwen3.6-35B-A3B hybrid MoE model.
+**Though you'd never guess from the numbers it puts up.**
+
+## What we ended up with
+
+| Metric | Result |
+|---|---|
+| Generation | **~35 tok/s** with MTP speculative decoding |
+| Draft acceptance | **0.87**, 2.74 tokens per verify step — on a GPU-draft, CPU-MoE split |
+| Prefill | **~196 tok/s** on diverse 8k-token prompts, through 38 CPU-side MoE layers |
+| Prompt cache | 15.6k-token conversation restored from disk in **3 seconds** |
+| Same-conversation turnaround | **~3 seconds to first token**, every turn |
+| Context | 40,960 unified tokens across 5 parallel slots |
+
+## How it flexes its 6 gigabytes
+
+The whole 20.7 GB model doesn't need to fit in VRAM — and neither does its vast MoE bulk.
+**4 MoE layers + all attention + the GDN hybrid layers + the output layer live on GPU.
+36 out of 41 MoE layers live in pinned host RAM**, streamed by 8 threads while the GPU keeps
+the hot path — attention, dense compute — fully resident at a crisp 96% utilization of the card.
+
+MTP is where it gets fun: the model **carries its own multi-token-prediction draft layer in
+the main GGUF**, and it runs on the GPU — a speculative decoder living rent-free, NextN style.
+No second model file, no draft straightjacket. Acceptance rate 0.87 means ~1 in 4 draft tokens
+is free speed.
+
+Server-side, the context pool knows who's coming back: a **harness-to-OpenWebUI context
+switch** used to cost a 50-second re-prefill. Now the server matches conversation prefixes
+across slots, keeps two big working conversations resident simultaneously, and evicts nothing.
+Headers cache, and cold conversations get snapshotted to disk and restored in seconds.
+
+## The engineering war stories
+
+This config survived a **week of VRAM archaeology** — on paper it should never have booted:
+
+- **The 6× recurrent-state blowup.** Enabling MTP with `n-max 5` silently grew the GDN
+  recurrent-state cache from 314 MiB to 1884 MiB — after we had budgeted literally every
+  megabyte of a 6 GB card. First lesson: on hybrid models, spec-decoding rent is paid in
+  recurrent-state rows, and F32, no discounts.
+- **The nextn layer that ghosts.** MTP mode quietly loads an 856 MiB draft layer onto the GPU
+  regardless of what you ask. We didn't fight it — we made it pay for itself by moving it
+  to the GPU, fully, as the actual draft model.
+- **The cuBLAS ambush.** `Load succeeded. Ran fine for a while. Died mid-decode of a second
+  user with "the resource allocation failed."` Load-time VRAM fit is a myth. Every config
+  went through 5-slot concurrent stress before earning its place in compose.yml.
+- **The hypthread trap.** `-tb 16` at the wrong moment turned 195 tok/s of prefill into 7.
+  With `-ub 320` and warm caches it's the fastest prefill we've measured on this machine.
+- **The JIT trap**, caught twice — the same config measured 3× faster once we learned to
+  warm CUDA JIT caches before touching the stopwatch.
+
+Every number above is measured, not estimated.
+
+## Stack
+
+- **llama.cpp** server-cuda (Nov 2026), draft-MTP speculative decoding, unified KV pool
+- **Qwen3.6-35B-A3B** Q4_K_M, 21 GB, hybrid GDN architecture, 38 CPU-MoE layers
+- **podman-compose**, two services, restart:unless-stopped, slot checkpointing,
+  zero container OOM kills through all stress testing.
+
+## Turn it on
+
+```bash
+./start.sh      # bring the stack up, restore cached conversations
+./restart.sh    # save → down → up → restore
+./shutdown.sh   # planned stop
+```
+
+*One RTX 2060. Six gigabytes. Don't tell it what it can't fit.*
