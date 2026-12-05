@@ -16,18 +16,20 @@ services:
       - IPC_LOCK
     devices:
       - nvidia.com/gpu=all
+    # All 41 MoE layers on CPU: MTP draft context needs its own ~545 MiB compute
+    # buffer, so no VRAM left for GPU MoE layers. Attention/SSM/output stay on GPU.
+    # ple_key/ple_value are the ~11 GB engram tables; they must stay in host RAM.
     command: >
-      --model /models/Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf
-      --mmproj /models/mmproj-Qwen3.6-35B-A3B-f16.gguf
-      --no-mmproj-offload
+      --model /models/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
       --host 0.0.0.0
       --port 8080
-      --n-cpu-moe 38
+      --n-cpu-moe 41
+      -ot "ple_key.weight=CPU,ple_value.weight=CPU"
       --load-mode none
       --flash-attn on
       --cache-type-k q4_0
       --cache-type-v q4_0
-      -c 40960
+      -c 131072
       --kv-unified
       --slot-save-path /models/.cache/slots
       --spec-type draft-mtp
