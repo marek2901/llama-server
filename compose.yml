@@ -38,7 +38,7 @@ services:
       -t 8
       -tb 16
       -b 2048
-      -ub 320
+      -ub 512
 
   open-webui:
     image: ghcr.io/open-webui/open-webui:main

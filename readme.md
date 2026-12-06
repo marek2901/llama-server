@@ -9,7 +9,7 @@ One RTX 2060 (6 GB). One 8-core i7 laptop. One 36 GB Qwen4-35B-A3B hybrid MoE mo
 |---|---|
 | Generation | **~24 tok/s** with MTP speculative decoding (20.5–27.6 tok/s across tasks) |
 | Draft acceptance | **0.60**, 2.2 tokens per verify step — on a GPU-draft, CPU-MoE split |
-| Prefill | **~175 tok/s** sustained on 7.7k–21k-token prompts, through 41 CPU-side MoE layers |
+| Prefill | **~430 tok/s** on 4k-token prompts with `-ub 512` (was 323 at `-ub 320`) |
 | Prompt cache | 8 slot checkpoints (545 MiB) restored from disk at boot, seconds later |
 | Same-conversation turnaround | **~1–3 seconds to first token** on cache-hit turns (0.9–2.8 s measured) |
 | Context | 131,072 unified tokens across 5 parallel slots |
@@ -49,7 +49,9 @@ This config survived a **week of VRAM archaeology** — on paper it should never
   user with "the resource allocation failed."` Load-time VRAM fit is a myth. Every config
   went through 5-slot concurrent stress before earning its place in compose.yml.
 - **The hypthread trap.** `-tb 16` at the wrong moment turned 175 tok/s of prefill into 7.
-  With `-ub 320` and warm caches it's the fastest prefill we've measured on this machine.
+  With warm caches the fastest prefill we've measured is `-ub 512` — raising the ubatch
+  from 320 to 512 amortizes the full ~28 GB CPU-MoE weight stream across more tokens per
+  pass, +33% prefill for +120 MiB VRAM. 768 and 1024 OOM at MTP draft-context creation.
 - **The JIT trap**, caught twice — the same config measured 3× faster once we learned to
   warm CUDA JIT caches before touching the stopwatch.
 
